@@ -428,14 +428,16 @@ test('a spawn that throws is reported, not swallowed', async () => {
   assert.match(body.detail, /spawn nope/)
 })
 
-test('unloading the bundle stops a patcher it started', () => {
+test('unloading the bundle leaves a waiting patcher alive', () => {
   const { mounted, ctx } = routeContext()
   const child = fakeChild()
   const dispose = internals.installHttpRoutes(ctx, { inspect: () => patchable(), platform: 'linux', spawn: () => child })
   routeAt(mounted, internals.PATCH_PATH).resource(actionRequest('action=apply&token=' + internals.PATCH_TOKEN), undefined)
   assert.equal(child.killed, false)
   dispose()
-  assert.equal(child.killed, true, 'a removed plugin leaves nothing behind')
+  // Quitting DSH disposes the plugins; the patcher's whole job is to survive
+  // exactly that moment and swap the archive afterwards.
+  assert.equal(child.killed, false, 'unload must not kill the process that waits for the quit')
 })
 
 test('the Host half waits for the service it needs', async () => {

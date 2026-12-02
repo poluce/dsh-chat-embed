@@ -1095,7 +1095,12 @@ function installHttpRoutes(ctx, deps = {}) {
     return undefined
   }
   return () => {
-    stopWaiting()
+    // The patcher is deliberately left running here. On macOS, quitting DSH
+    // disposes the plugins first, so killing it from this disposer meant it died
+    // at the exact moment it was waiting for — the archive was staged, the app
+    // quit, and nothing was ever swapped (AGENTS.md §10.12). A new switch click
+    // still replaces the previous waiter through stopWaiting() above, and the
+    // script exits by itself after the swap or its wait budget.
     for (const dispose of disposers) {
       try {
         dispose()
