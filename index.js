@@ -17,6 +17,8 @@
  * Keep this module inert beyond that probe. It must not import browser
  * globals, and anything it registers must be cleaned up through `ctx.effect`
  * so uninstalling the bundle leaves the Host process exactly as it was.
+ * The waiting patcher is the exception. Quitting disposes this plugin, and
+ * killing that process then is the moment it is waiting for.
  */
 
 import { spawn, spawnSync } from 'node:child_process'
@@ -899,9 +901,11 @@ function startPatchTask(action, report, run) {
  * Start the patch script so that it outlives this process.
  *
  * It has to: the swap waits for DSH to exit, and that exit takes this Host with
- * it. On Windows that means Task Scheduler (see {@link patchTaskCommand}); on
- * the other platforms a `detached` child is enough, because nothing there kills
- * a process for the crime of sharing a parent.
+ * it. On Windows that means Task Scheduler (see {@link patchTaskCommand}),
+ * because the shell's job object kills every process it spawned. On macOS and
+ * Linux a `detached` child is a new session, so the parent exiting does not
+ * take it along — as long as the route disposer does not kill it. That
+ * disposer runs on quit, which is the moment the child is waiting for.
  *
  * @param {string} action 'apply' or 'revert'
  * @param {object} report the probe's answer
@@ -1095,7 +1099,13 @@ function installHttpRoutes(ctx, deps = {}) {
     return undefined
   }
   return () => {
-    stopWaiting()
+    // Leave the patcher running. Quitting DSH disposes plugins first, and on
+    // macOS and Linux `waiting` is the live child whose job is to survive that
+    // quit and swap app.asar afterwards. Killing it here left the archive
+    // staged and the switch off after every restart. A new switch click still
+    // replaces the previous waiter through stopWaiting() above. On Windows the
+    // patcher is a scheduled task; kill() only ends that task and cannot reach
+    // the already-detached process, so skipping it changes nothing there.
     for (const dispose of disposers) {
       try {
         dispose()

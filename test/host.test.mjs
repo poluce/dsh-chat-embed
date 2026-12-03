@@ -428,14 +428,18 @@ test('a spawn that throws is reported, not swallowed', async () => {
   assert.match(body.detail, /spawn nope/)
 })
 
-test('unloading the bundle stops a patcher it started', () => {
-  const { mounted, ctx } = routeContext()
-  const child = fakeChild()
-  const dispose = internals.installHttpRoutes(ctx, { inspect: () => patchable(), platform: 'linux', spawn: () => child })
-  routeAt(mounted, internals.PATCH_PATH).resource(actionRequest('action=apply&token=' + internals.PATCH_TOKEN), undefined)
-  assert.equal(child.killed, false)
-  dispose()
-  assert.equal(child.killed, true, 'a removed plugin leaves nothing behind')
+test('unloading the bundle leaves a waiting patcher alive', () => {
+  // darwin and linux share the non-Windows spawn. Quitting disposes the plugin
+  // on both; the patcher has to still be alive then, or the archive stays staged.
+  for (const platform of ['linux', 'darwin']) {
+    const { mounted, ctx } = routeContext()
+    const child = fakeChild()
+    const dispose = internals.installHttpRoutes(ctx, { inspect: () => patchable(), platform, spawn: () => child })
+    routeAt(mounted, internals.PATCH_PATH).resource(actionRequest('action=apply&token=' + internals.PATCH_TOKEN), undefined)
+    assert.equal(child.killed, false, platform)
+    dispose()
+    assert.equal(child.killed, false, platform + ': unload must not kill the process that waits for the quit')
+  }
 })
 
 test('the Host half waits for the service it needs', async () => {

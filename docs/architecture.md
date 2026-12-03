@@ -177,6 +177,8 @@ this.configureSession(session.fromPartition(partition, { cache: false }))
 
 所以开关把"等退出"这一步交给脚本的 `waitForQuit`（`process.kill(pid, 0)` 轮询，`--pid` 由 Host 传入壳的 PID）。Host 传入 `--wait-minutes 720`（12 小时）：命令行默认的 10 分钟比一次对话还短，超时后脚本会删掉暂存文件和计划任务再退出，人稍后才退出时什么都等不到。超时**归档一个字节都不动**。面板提示与这个 12 小时是同一个数字。
 
+退出时 Host 会先卸载插件。清理函数只卸路由，不杀正在等的补丁进程：macOS 和 Linux 上它是 `detached` 子进程，杀掉就换不上文件，重启后登录保持不生效。再点一次开关才会停掉上一个。Windows 仍由计划任务启动，原因是壳的 job 会在退出时杀掉它 spawn 的一切，不是因为清理函数。
+
 读取 `app.asar` 一律走 Electron 的 `original-fs`：补丁过的 `node:fs` 把 `.asar` 当成压缩包——`readFileSync` 报 ENOENT、`statSync` 归零、`existsSync` 为 false、写入报 `Invalid package`。Host 与脚本各自在启动时选一次（有 `original-fs` 就用它，普通 Node 用 `node:fs`），否则探针会在桌面版里误报"没有安装目录"，脚本也会当场失败。
 
 ---
