@@ -436,3 +436,16 @@ Host 半侧另有两条专门回答"为什么重启后要重新登录"的通道�
 | 服务列表可配置 | 把 `PROVIDERS` 迁到 Host `Config`，客户端读 ctx 配置 | 未做（现在改代码 + 重跑门禁） |
 | 内存策略 | 记录最后使用时间，LRU 回收长时间未用的 guest，切回重建 | 未做 |
 | 模态让位 | 检测 `role="dialog"[aria-modal]` 时临时隐藏聊天页 | 未做（Electron 下 DOM 弹窗本就压得住 webview） |
+
+---
+
+## 15. 导入主对话（import）
+
+把内嵌页里的问答送进 DSH 主对话输入框，**只填草稿、不自动发送**。工具栏没有导入菜单。
+
+| 部件 | 位置 | 契约 |
+| --- | --- | --- |
+| 右键菜单 | guest 文档里的菜单，两项：「引用最后回复到DSH」「引用完整对话到DSH」 | 设置菜单「右键菜单」开关，`IMPORT_CONTEXT_MENU_KEY` 记忆，默认开。只装在有 `lastRound` / `conversation` 适配器的站（DeepSeek、ChatGPT、Gemini）。输入框、文本域、`contentEditable` 不拦截，留给网页自己的复制粘贴。点击经 console 与 `window.open` 两条通道通知插件，插件再 `runImport`；1.5 秒内去重 |
+| 选中气泡 | guest 文档 body 级节点 | 设置菜单「选中气泡」开关，`IMPORT_BUBBLE_KEY` 记忆，默认开。和右键开关互不影响。选区在松开后稍等再出现，按钮在选区上方，不改写用户拖出的高亮 |
+| 适配器 | `GUEST_ADAPTERS[id].extract.{conversation,lastRound,selection}` | 方法经 `guestCallable` 补成可调用的函数再送进网页，避免方法简写 `toString()` 变成语法错误。选区提取各站共用。整段 / 最后一轮只接了 DeepSeek（`.ds-markdown` + `dceUserBefore`）、ChatGPT（`data-message-author-role`）、Gemini（`user-query` / `model-response`）。没有适配器的站不出现右键菜单 |
+| 草稿 | `formatImport` → `importDraft` | 一行出处（`DeepSeek · 摘录` / `最后一轮` / `整段对话`），不写首页地址。`insertQuote` 优先；被拒时 `requestDraftInitialization(..., 'append')`。返回 `blocked` 时提示输入框正忙，不假装已经写入 |

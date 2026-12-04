@@ -176,7 +176,7 @@ test('the bundle registers exactly one factory under the package name', async ()
 
 test('the plugin record injects the client services it consumes', async () => {
   const { plugin } = await createInstance()
-  assert.deepEqual(plugin.inject, ['slots', 'locale'])
+  assert.deepEqual(plugin.inject, ['slots', 'locale', 'sessions', 'uiSession', 'uiWorkspace', 'conversation'])
   assert.equal(typeof plugin.apply, 'function')
 })
 
